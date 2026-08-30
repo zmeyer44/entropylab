@@ -19,6 +19,9 @@ import {
   bytesToHex as hodlSpBytesToHex,
 } from "./bip352.js";
 import { inspectPsbtInscriptions, describeEnvelope } from "./inscription.js";
+// The PSBT editor (its own workspace tab) drives the rust-bitcoin WASM
+// bindings in psbt-wasm.js; heavy lifting lives in psbt-editor.js.
+import { initPsbtEditor } from "./psbt-editor.js";
 import { createBase58check as fi, hex as M } from "@scure/base";
 import { HDKey as Gt } from "@scure/bip32";
 import { entropyToMnemonic as bi, mnemonicToEntropy as Er, mnemonicToSeedSync as wi, validateMnemonic as Pn } from "@scure/bip39";
@@ -827,6 +830,24 @@ ec.innerHTML = `
       <p class="err" id="psbt-error" role="alert"></p>
       <div id="psbt-out" aria-live="polite"></div>
       <p class="muted">Session keys remain in this page only and are never intentionally stored or sent. Memory clearing is best-effort because browsers may retain internal copies; close the page before reconnecting the computer.</p>
+    </section>
+    <section class="card no-print" id="psbted-card" role="tabpanel" hidden>
+      <div class="kicker">Full-fidelity editor. Sign elsewhere.</div>
+      <h2>Edit a PSBT, field by field.</h2>
+      <p class="muted psbt-intro">A BIP-174 editor in the spirit of bip174.org, backed by rust-bitcoin compiled to WebAssembly. Every key-value pair of the global, per-input and per-output maps is shown with a typed decode (BIP-174 and BIP-371 taproot fields) and stays editable as raw hex, and the unsigned transaction's version, locktime, input prevouts/sequences and output amounts/scripts get structured fields. Adding or removing a pair re-validates the file immediately; Re-serialize validates the pending field edits and produces the new PSBT. PSBT v0 only; unknown and proprietary pairs round-trip untouched. Editing never signs anything.</p>
+      <label class="field">PSBT v0 (base64 or hex)
+        <textarea id="psbted-text" placeholder="cHNidP8B..." spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      </label>
+      <div class="row psbt-actions">
+        <button class="btn primary" id="psbted-load" type="button">Load PSBT</button>
+        <button class="btn secondary" id="psbted-wipe" type="button">Clear editor</button>
+        <label class="field psbted-network-field">Address network
+          <select id="psbted-network"><option value="mainnet" selected>Bitcoin mainnet</option><option value="testnet">Testnet (practice)</option></select>
+        </label>
+      </div>
+      <p class="err" id="psbted-error" role="alert"></p>
+      <div id="psbted-out" aria-live="polite"></div>
+      <p class="muted">Fees and input amounts shown here are unverified PSBT claims; the editor does not check them against previous transactions or the blockchain. Nothing is signed or broadcast.</p>
     </section>
     <div id="out"></div>
     <section class="card muted sources">
@@ -9192,6 +9213,7 @@ function hodlShowWorkspace(id) {
   document.getElementById("calc-card").hidden = true;
   document.getElementById("msig-card").hidden = true;
   document.getElementById("psbt-card").hidden = id !== "psbt";
+  document.getElementById("psbted-card").hidden = id !== "psbted";
   document.getElementById("bip85-card").hidden = id !== "bip85";
   document.getElementById("sp-card").hidden = id !== "sp";
   re = null;
@@ -9288,7 +9310,7 @@ function hodlSeedInitialManagers() {
 function hodlInitWorkspace() {
   let box = W("#workspace");
   box.innerHTML = "";
-  [["calc", "Key Derivation"], ["bip85", "BIP-85"], ["msig", "Multi Signature"], ["sp", "Silent Payments"], ["psbt", "PSBT / Nonce"]].forEach(([id, label]) => {
+  [["calc", "Key Derivation"], ["bip85", "BIP-85"], ["msig", "Multi Signature"], ["sp", "Silent Payments"], ["psbt", "PSBT / Nonce"], ["psbted", "PSBT Editor"]].forEach(([id, label]) => {
     let button = document.createElement("button"), active = hodlWorkspace === id;
     button.type = "button";
     button.className = "tab" + (active ? " active" : "");
@@ -9300,6 +9322,7 @@ function hodlInitWorkspace() {
   });
   hodlInitMsig();
   hodlInitPsbt();
+  initPsbtEditor();
   hodlInitBip85();
   hodlInitSp();
 }
