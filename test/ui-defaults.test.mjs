@@ -1056,6 +1056,7 @@ test("every workspace exposes its exact tool name above the inner content", () =
     ["msig", "Multi Signature", "msig-manager", true],
     ["sp", "Silent Payments", "sp-card", true],
     ["psbt", "PSBT / Nonce", "psbt-card", true],
+    ["psbted", "PSBT Editor", "psbted-card", true],
   ];
   for (const markup of [template, appSource]) {
     assert.equal((markup.match(/data-workspace-heading=/g) || []).length, headings.length);
